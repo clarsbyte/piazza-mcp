@@ -1,89 +1,55 @@
 # Piazza MCP Server
 
-An MCP (Model Context Protocol) server that allows Claude Code to interact with Piazza, enabling you to fetch posts and course information directly from your terminal.
+An MCP (Model Context Protocol) server that lets AI agents (Antigravity, Claude Code, etc.) interact with Piazza: list courses, read and search posts with full nested replies/answers, inspect course info and syllabi, and list or download course resources and post attachments.
 
 ## Prerequisites
 
 - Python 3.10+
 - A Piazza account
-- Claude Code CLI
 
 ## Installation
 
-1. Clone or download this repository
+1. Clone this repository:
+   ```bash
+   git clone https://github.com/htenlik/piazza-mcp.git
+   cd piazza-mcp
+   ```
 
 2. Create a virtual environment and install dependencies:
    ```bash
-   python -m venv env
-
-   # Windows
-   env\Scripts\activate
+   python3 -m venv env
 
    # macOS/Linux
    source env/bin/activate
+
+   # Windows
+   env\Scripts\activate
 
    pip install -r requirements.txt
    ```
 
 ## Configuration
 
-### Getting Your Course IDs
+### Finding Your Course ID
 
-To find a course ID:
+1. Log in to Piazza in your browser and open your course.
+2. Check the URL: `https://piazza.com/class/<course_id>` (the segment after `/class/` is your course ID).
+3. You can also leave `PIAZZA_COURSES` empty — `list_courses` automatically discovers all courses enrolled on your Piazza account.
 
-1. Log in to Piazza in your browser
-2. Navigate to the course you want to add
-3. Look at the URL - it will look like: `https://piazza.com/class/abc123xyz`
-4. The course ID is the part after `/class/` (e.g., `abc123xyz`)
+### MCP Configuration Example
 
-### Setting Up Claude Code
-
-Create or edit the `.mcp.json` file in your project directory:
+Add to your MCP config (`~/.gemini/config/mcp_config.json` for Antigravity, or `.mcp.json` for Claude Code):
 
 ```json
 {
   "mcpServers": {
     "piazza": {
-      "command": "/path/to/your/env/bin/python",
+      "command": "/path/to/piazza-mcp/env/bin/python",
       "args": ["/path/to/piazza-mcp/main.py"],
       "env": {
         "PIAZZA_EMAIL": "your-email@example.com",
         "PIAZZA_PASSWORD": "your-piazza-password",
-        "PIAZZA_COURSES": "{\"course_id_1\":\"Course Name 1\",\"course_id_2\":\"Course Name 2\"}"
-      }
-    }
-  }
-}
-```
-
-**Windows example:**
-```json
-{
-  "mcpServers": {
-    "piazza": {
-      "command": "C:\\path\\to\\env\\Scripts\\python.exe",
-      "args": ["C:\\path\\to\\piazza-mcp\\main.py"],
-      "env": {
-        "PIAZZA_EMAIL": "student@university.edu",
-        "PIAZZA_PASSWORD": "yourpassword",
-        "PIAZZA_COURSES": "{\"mjz1kp056nb6t3\":\"CSE 12\",\"mk06sxvpt521xv\":\"ECON 1\"}"
-      }
-    }
-  }
-}
-```
-
-**macOS/Linux example:**
-```json
-{
-  "mcpServers": {
-    "piazza": {
-      "command": "/home/user/piazza-mcp/env/bin/python",
-      "args": ["/home/user/piazza-mcp/main.py"],
-      "env": {
-        "PIAZZA_EMAIL": "student@university.edu",
-        "PIAZZA_PASSWORD": "yourpassword",
-        "PIAZZA_COURSES": "{\"mjz1kp056nb6t3\":\"CSE 12\",\"mk06sxvpt521xv\":\"ECON 1\"}"
+        "PIAZZA_COURSES": "{\"course_id_1\":\"Course Name 1\"}"
       }
     }
   }
@@ -92,50 +58,23 @@ Create or edit the `.mcp.json` file in your project directory:
 
 ### Environment Variables
 
-| Variable | Description |
-|----------|-------------|
-| `PIAZZA_EMAIL` | Your Piazza account email |
-| `PIAZZA_PASSWORD` | Your Piazza account password |
-| `PIAZZA_COURSES` | JSON object mapping course IDs to course names |
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `PIAZZA_EMAIL` | Yes | Your Piazza account email |
+| `PIAZZA_PASSWORD` | Yes | Your Piazza account password |
+| `PIAZZA_COURSES` | No | Optional JSON object mapping course IDs to custom display names |
+| `PIAZZA_DOWNLOAD_DIR` | No | Default local directory for downloaded files (defaults to `~/Downloads/piazza`) |
 
 ## Available Tools
 
-Once configured, Claude Code will have access to these tools:
-
-### `list_courses`
-Returns the list of configured courses.
-
-**Example usage in Claude Code:**
-```
-"What courses do I have configured?"
-"List my Piazza courses"
-```
-
-### `fetch_posts`
-Fetches recent posts from a specified course.
-
-**Parameters:**
-- `course_id` (required): The Piazza course ID
-- `n` (optional): Number of posts to fetch (default: 10)
-
-**Example usage in Claude Code:**
-```
-"Show me the last 5 posts from CSE 12"
-"What are the recent questions on ECON 1?"
-"Check the latest 3 posts on my physics class"
-```
-
-## Usage Examples
-
-After configuration, simply start Claude Code in a directory with the `.mcp.json` file:
-
-```bash
-claude
-```
-
-Then you can ask natural language questions like:
-
-- "What are my Piazza courses?"
-- "Show me the last 3 posts on ECON 1"
-- "Are there any new questions about the midterm in CSE 12?"
-- "What's the latest instructor answer on PHYS 2A?"
+| Tool | Description |
+|------|-------------|
+| `list_courses(include_enrolled=True)` | Lists courses from `PIAZZA_COURSES` merged with all enrolled classes on your Piazza account. |
+| `get_course_info(course_id)` | Returns course metadata: name, course number, term, school, description, syllabus filename, folders, instructors, office hours, and resource sections. |
+| `fetch_posts(course_id, n=10, folder=None)` | Fetches recent posts (optionally filtered by folder) with instructor answers, student answers, followups, and nested feedback replies. |
+| `get_post(course_id, post_id)` | Fetches a single post by post number (e.g. `13`) or content ID with full nested replies. |
+| `search_posts(course_id, query)` | Searches course posts by keyword and returns matching summaries. |
+| `list_resources(course_id, section=None)` | Lists all course resources (files and external links) grouped by section, plus syllabus metadata. |
+| `get_syllabus(course_id, download=False, output_dir=None)` | Retrieves syllabus metadata and presigned download URL, optionally downloading the file locally. |
+| `download_resource(course_id, resource_id, output_dir=None)` | Downloads a Piazza-hosted resource file locally and returns its saved path. |
+| `download_post_attachment(course_id, url, output_dir=None, filename=None)` | Downloads an attachment linked inside a Piazza post (e.g. `/redirect/s3?...`) using your authenticated Piazza session. |
